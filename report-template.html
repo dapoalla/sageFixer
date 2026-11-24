@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sage connection check</title>
+<style>
+  :root{
+    --bg:#f4f1ec; --card:#ffffff; --ink:#1d232b; --muted:#5f6772; --line:#e7e2da; --soft:#f8f6f2;
+    --pass:#178a4c; --pass-bg:#e5f5ea; --warn:#b66a00; --warn-bg:#fdf1dc; --fail:#c8372d; --fail-bg:#fde8e5;
+    --info:#2c62b8; --info-bg:#e8effb; --skip:#8b929c; --skip-bg:#f0f0f0; --accent:#1f5c4a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;
+       -webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .s-pass{--sc:var(--pass);--sbg:var(--pass-bg)} .s-warn{--sc:var(--warn);--sbg:var(--warn-bg)} .s-fail{--sc:var(--fail);--sbg:var(--fail-bg)}
+  .s-info{--sc:var(--info);--sbg:var(--info-bg)} .s-skip{--sc:var(--skip);--sbg:var(--skip-bg)}
+
+  /* ================= SIMPLE VIEW (what the user sees) ================= */
+  .simple{max-width:640px;margin:0 auto;padding:28px 18px 40px;font-size:17px}
+  .s-head{text-align:center;color:var(--muted);font-size:15px;margin-bottom:18px}
+  .s-head b{color:var(--ink);font-size:17px;display:block}
+  .box{background:var(--card);border-radius:20px;padding:30px 26px;box-shadow:0 2px 14px rgba(60,45,20,.07);margin-bottom:16px}
+  .result{text-align:center}
+  .big-icon{width:96px;height:96px;border-radius:50%;margin:0 auto 16px;display:grid;place-items:center;background:var(--sbg);color:var(--sc)}
+  .big-icon svg{width:52px;height:52px}
+  .result h1{font-size:30px;line-height:1.2;margin:0 0 10px;letter-spacing:-.01em}
+  .result p{margin:0 auto;max-width:30em;color:var(--muted);font-size:18px}
+  .tips{margin-top:20px;text-align:left;background:var(--soft);border-radius:14px;padding:14px 18px}
+  .tips b{display:block;margin-bottom:4px}
+  .tips ul{margin:0;padding-left:22px} .tips li{margin:4px 0}
+  .checks{padding:8px 26px}
+  .check{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .check:last-child{border-bottom:0}
+  .check .ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--sbg);color:var(--sc)}
+  .check .ic svg{width:19px;height:19px}
+  .check .lbl{flex:1;font-weight:600}
+  .check .st{color:var(--sc);font-weight:600;font-size:15px}
+  .send h2{margin:0 0 6px;font-size:22px;text-align:center}
+  .send .sub{margin:0 0 18px;color:var(--muted);text-align:center}
+  .steps{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:0 0 20px;padding:0;list-style:none;color:var(--muted);font-size:15px}
+  .steps li{display:flex;align-items:center;gap:8px}
+  .steps span{width:26px;height:26px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:700;color:var(--ink)}
+  .bigbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;border:0;border-radius:14px;padding:18px;cursor:pointer;
+          background:var(--accent);color:#fff;font:inherit;font-size:20px;font-weight:700}
+  .bigbtn:hover{filter:brightness(1.08)} .bigbtn svg{width:26px;height:26px}
+  .saved{display:none;margin-top:14px;padding:12px 16px;border-radius:12px;background:var(--pass-bg);color:var(--pass);font-weight:600;text-align:center}
+  .saved.show{display:block}
+  .also{display:flex;gap:10px;margin-top:14px}
+  .smallbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;border:2px solid var(--line);
+            background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:600;text-decoration:none;cursor:pointer}
+  .smallbtn:hover{background:var(--soft)} .smallbtn svg{width:20px;height:20px}
+  .smallbtn.wa svg{color:#1fa855}
+  .foot{text-align:center;color:var(--muted);font-size:15px;margin-top:22px}
+  .foot b{color:var(--ink)}
+
+  /* ================= FULL REPORT (PDF / print) ================= */
+  .full{display:none;max-width:900px;margin:0 auto;padding:0;font-size:12.5px;color:#1d232b}
+  body.pdf{background:#fff}
+  body.pdf .simple{display:none}
+  body.pdf .full{display:block}
+  @media print{ body{background:#fff} .simple{display:none!important} .full{display:block!important} }
+  @page{size:A4;margin:14mm 13mm}
+  .r-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--accent);padding-bottom:10px;margin-bottom:14px}
+  .r-head h1{margin:0;font-size:21px} .r-head p{margin:2px 0 0;color:var(--muted)}
+  .r-head .rm{text-align:right;color:var(--muted)} .r-head .rm b{color:var(--ink)}
+  .r-verdict{border:1px solid var(--line);border-left:6px solid var(--sc);border-radius:8px;padding:12px 14px;margin-bottom:12px;break-inside:avoid}
+  .r-verdict .lv{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--sc);text-transform:uppercase}
+  .r-verdict h2{margin:2px 0 4px;font-size:17px}
+  .r-verdict p{margin:0}
+  .r-counts{display:flex;gap:8px;margin:10px 0 0}
+  .r-counts div{padding:4px 10px;border-radius:6px;background:var(--sbg);color:var(--sc);font-weight:700}
+  .r-advice{margin:10px 0 0;padding-left:18px} .r-advice li{margin:3px 0}
+  .r-sec{margin-top:14px;break-inside:auto}
+  .r-sec h3{font-size:13.5px;margin:0 0 4px;padding:6px 8px;background:var(--soft);border-radius:6px;break-after:avoid}
+  .r-row{display:grid;grid-template-columns:76px 1fr;gap:10px;padding:6px 8px;border-bottom:1px solid var(--line);break-inside:avoid}
+  .r-tag{font-size:10px;font-weight:700;letter-spacing:.05em;padding:2px 6px;border-radius:5px;background:var(--sbg);color:var(--sc);text-align:center;align-self:start;margin-top:1px}
+  .r-name{font-weight:600} .r-detail{color:#444b55;word-break:break-word}
+  .r-fix{margin-top:3px;color:var(--sc)} .r-fix b{font-weight:700}
+  .r-sys{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;margin-top:6px;padding:0 8px}
+  .r-sys div{break-inside:avoid} .r-sys dt{font-size:10.5px;color:var(--muted)} .r-sys dd{margin:0 0 4px;word-break:break-word}
+  .r-sum{white-space:pre-wrap;font-family:Consolas,monospace;font-size:11px;background:var(--soft);padding:8px 10px;border-radius:6px;margin-top:6px}
+  .r-foot{margin-top:16px;color:var(--muted);font-size:11px;text-align:center}
+</style>
+</head>
+<body data-mode="__MODE__">
+
+<!-- ===================== SIMPLE VIEW ===================== -->
+<main class="simple">
+  <div class="s-head"><b>Sage connection check</b><span id="s-company"></span></div>
+
+  <section class="box result" id="s-result">
+    <div class="big-icon" id="s-icon"></div>
+    <h1 id="s-title"></h1>
+    <p id="s-msg"></p>
+    <div class="tips" id="s-tips" hidden><b>Things you can try:</b><ul id="s-tiplist"></ul></div>
+  </section>
+
+  <section class="box checks" id="s-checks"></section>
+
+  <section class="box send">
+    <h2>Send this report to IT</h2>
+    <p class="sub">It tells IT exactly what is wrong, so they can fix it quickly.</p>
+    <ol class="steps"><li><span>1</span>Save the report</li><li><span>2</span>Choose a name and folder</li><li><span>3</span>Send it to IT</li></ol>
+    <button type="button" class="bigbtn" id="b-save">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      Save report
+    </button>
+    <div class="saved" id="s-saved"></div>
+    <div class="also">
+      <a class="smallbtn wa" id="b-wa" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>
+        WhatsApp
+      </a>
+      <a class="smallbtn" id="b-mail">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+        Email
+      </a>
+    </div>
+  </section>
+
+  <p class="foot">To check again, double-click <b>Sage Network Check</b> on your desktop.</p>
+</main>
+
+<!-- ===================== FULL REPORT (PDF) ===================== -->
+<article class="full" id="full"></article>
+
+<script id="report-data" type="application/json">__REPORT_JSON__</script>
+<script id="pdf-data" type="text/plain">__PDF_B64__</script>
+<script>
+(function(){
+  var D;
+  try { D = JSON.parse(document.getElementById('report-data').textContent); }
+  catch(e){ document.body.innerHTML = '<p style="padding:30px;font-family:sans-serif;font-size:18px">Something went wrong showing the result. Please run the check again.</p>'; return; }
+  var mode = document.body.getAttribute('data-mode');
+  if (mode === 'pdf') document.body.classList.add('pdf');
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var ICON = {
+    pass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 6v8"/><path d="M12 18.5h.01"/></svg>',
+    fail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+    info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 11v7"/><path d="M12 6.5h.01"/></svg>',
+    skip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 12h10"/></svg>'
+  };
+  var results = D.results || [];
+  var V = D.verdict || {};
+  var lvlStatus = {ok:'pass', attention:'warn', problem:'fail'}[V.level] || 'info';
+  function worst(list){
+    var has = function(s){ return list.some(function(r){ return r.status === s; }); };
+    if (has('fail')) return 'fail'; if (has('warn')) return 'warn'; if (has('pass')) return 'pass'; if (has('info')) return 'pass'; return 'skip';
+  }
+
+  /* ---------------- simple view ---------------- */
+  if (mode !== 'pdf') {
+    document.title = 'Sage connection check';
+    $('s-company').textContent = D.company || '';
+    $('s-result').classList.add('s-' + lvlStatus);
+    $('s-icon').innerHTML = ICON[lvlStatus];
+    $('s-title').textContent = V.userTitle || '';
+    $('s-msg').textContent = V.userMessage || '';
+    var tips = V.userTips || [];
+    if (tips.length) { $('s-tips').hidden = false; $('s-tiplist').innerHTML = tips.map(function(t){ return '<li>'+esc(t)+'</li>'; }).join(''); }
+
+    var GROUPS = [
+      [['Network','Services'], 'Network connection'],
+      [['Server'], 'Sage server'],
+      [['Share'], 'Sage shared folder'],
+      [['Sage'], D.sageName || 'Sage'],
+      [['Internet'], 'Internet']
+    ];
+    var WORD = {pass:'Working', warn:'Slow / needs a look', fail:'Not working', skip:'Not checked'};
+    $('s-checks').innerHTML = GROUPS.map(function(g){
+      var list = results.filter(function(r){ return g[0].indexOf(r.category) >= 0; });
+      if (!list.length) return '';
+      var w = worst(list);
+      return '<div class="check s-'+w+'"><span class="ic">'+ICON[w]+'</span><span class="lbl">'+esc(g[1])+'</span><span class="st">'+WORD[w]+'</span></div>';
+    }).join('');
+
+    var pdfB64 = ($('pdf-data').textContent || '').trim();
+    if (pdfB64.indexOf('__') === 0) pdfB64 = '';
+    var fileName = D.pdfName || 'Sage-Check.pdf';
+
+    function done(name){
+      var s = $('s-saved'); s.textContent = 'Saved as ' + name + '. Now send it to IT with WhatsApp or email.'; s.classList.add('show');
+    }
+    function pdfBlob(){
+      var bin = atob(pdfB64), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], {type:'application/pdf'});
+    }
+    function download(blob){
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName;
+      document.body.appendChild(a); a.click(); a.remove(); done(fileName + ' (in your Downloads folder)');
+    }
+    $('b-save').onclick = function(){
+      if (!pdfB64) { window.print(); return; }      // no PDF engine found: use "Save as PDF" in the print window
+      var blob = pdfBlob();
+      if (window.showSaveFilePicker) {
+        window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: 'PDF report', accept: {'application/pdf': ['.pdf']} }] })
+          .then(function(h){ return h.createWritable().then(function(w){ return w.write(blob).then(function(){ return w.close(); }); }).then(function(){ done(h.name); }); })
+          .catch(function(e){ if (!e || e.name !== 'AbortError') download(blob); });
+      } else download(blob);
+    };
+
+    var sup = D.support || {};
+    var msg = 'Hello ' + (sup.name || 'IT Support') + ', I ran the Sage connection check on ' + D.computer + '.\n' +
+              'Result: ' + (V.userTitle || '') + ' - ' + (V.headline || '') + '\n\n' + 'I will attach the report.';
+    var wa = String(sup.whatsapp || '').replace(/[^0-9]/g, '');
+    $('b-wa').href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(msg);
+    $('b-mail').href = 'mailto:' + encodeURIComponent(sup.email || '') + '?subject=' +
+      encodeURIComponent('Sage connection check - ' + D.computer) + '&body=' + encodeURIComponent(msg + '\n\n' + (D.summaryText || '').slice(0, 1500));
+  }
+
+  /* ---------------- full report (PDF / print) ---------------- */
+  var LABEL = {pass:'OK', warn:'WARNING', fail:'PROBLEM', info:'INFO', skip:'SKIPPED'};
+  var CATS = [['PC','This PC'],['Network','Network'],['Firewall','Firewall & security'],['Services','Windows services'],
+              ['Server','Server connection'],['Share','Shared folders (SMB)'],['Sage', D.sageName || 'Sage'],['Internet','Internet']];
+  var c = D.counts || {}, s = D.system || {}, sv = D.server || {};
+  var h = '';
+  h += '<div class="r-head"><div><h1>Sage Network Check - full report</h1><p>' + esc(D.company || '') + '</p></div>' +
+       '<div class="rm"><b>' + esc(D.computer) + '</b> &middot; ' + esc(D.user) + '<br>' + esc(D.generated) + '</div></div>';
+  h += '<div class="r-verdict s-' + lvlStatus + '"><div class="lv">' + esc(V.userTitle || '') + '</div><h2>' + esc(V.headline) + '</h2><p>' + esc(V.explain) + '</p>' +
+       '<div class="r-counts"><div class="s-pass">' + (c.pass||0) + ' passed</div><div class="s-warn">' + (c.warn||0) + ' warnings</div><div class="s-fail">' + (c.fail||0) + ' problems</div></div>';
+  if ((V.advice||[]).length) h += '<ol class="r-advice">' + V.advice.map(function(a){ return '<li><b>' + esc(a.name) + '</b> &mdash; ' + esc(a.fix) + '</li>'; }).join('') + '</ol>';
+  h += '</div>';
+  CATS.forEach(function(cat){
+    var list = results.filter(function(r){ return r.category === cat[0]; });
+    if (!list.length) return;
+    h += '<section class="r-sec"><h3>' + esc(cat[1]) + '</h3>' + list.map(function(r){
+      return '<div class="r-row s-' + r.status + '"><span class="r-tag">' + LABEL[r.status] + '</span><div><div class="r-name">' + esc(r.name) +
+             '</div><div class="r-detail">' + esc(r.detail) + '</div>' + (r.fix && r.status !== 'pass' ? '<div class="r-fix"><b>' + (r.status === 'info' ? 'Note: ' : 'Fix: ') + '</b>' + esc(r.fix) + '</div>' : '') + '</div></div>';
+    }).join('') + '</section>';
+  });
+  var rows = [
+    ['Computer', D.computer], ['User', D.user], ['Windows', (s.os||'') + (s.build ? ' (build '+s.build+')' : '')], ['PC model', s.model],
+    ['Domain / workgroup', s.domain], ['Network adapter', s.adapter], ['IP address', s.ip ? s.ip + '/' + s.prefix : ''], ['Gateway', s.gateway],
+    ['DNS servers', s.dns], ['Up time', s.uptime], ['Server', (sv.name||'') + (sv.ip ? ' (expected ' + sv.ip + ')' : '')],
+    ['Addresses tested', (sv.targets||[]).join(', ')], ['Tool version', D.version + ' - check took ' + D.durationSec + ' s']
+  ];
+  h += '<section class="r-sec"><h3>System details</h3><dl class="r-sys">' + rows.filter(function(r){ return r[1]; })
+       .map(function(r){ return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>';
+  h += '<section class="r-sec"><h3>Text summary</h3><div class="r-sum">' + esc(D.summaryText) + '</div></section>';
+  h += '<p class="r-foot">Generated by Sage Network Check ' + esc(D.version) + '</p>';
+  $('full').innerHTML = h;
+})();
+</script>
+</body>
+</html>
