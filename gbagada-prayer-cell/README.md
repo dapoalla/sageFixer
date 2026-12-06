@@ -2,6 +2,8 @@
 
 A lightweight PHP + MySQL web app for the Gbagada Prayer Cell, built to run on any cPanel shared host. No Composer, no build step: upload and go.
 
+![Dashboard](screenshots/dashboard.png)
+
 ## Features
 
 - **Members database**: add, edit, search and filter members by status, gender, birth month and unit. Each member has a profile with contact details, birthday, marital status, anniversary, unit, date joined and prayer notes.
